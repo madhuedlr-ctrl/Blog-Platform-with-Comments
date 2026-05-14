@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InkPress — Modern blogging</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['DM Sans', 'system-ui', 'sans-serif'],
+            serif: ['Newsreader', 'Georgia', 'serif']
+          },
+          boxShadow: { glass: '0 8px 40px rgba(0,0,0,.35)' }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root { --glass: rgba(255,255,255,.035); --line: rgba(255,255,255,.08); }
+    html.light { color-scheme: light; --glass: rgba(0,0,0,.04); --line: rgba(0,0,0,.08); }
+    .glass { background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(16px); }
+    .view { display: none; animation: vp .3s ease; }
+    .view.active { display: block; }
+    @keyframes vp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .skeleton { background: linear-gradient(90deg, rgba(255,255,255,.05) 25%, rgba(255,255,255,.1) 40%, rgba(255,255,255,.05) 65%); background-size: 280% 100%; animation: sk 1s ease infinite; border-radius: 10px; }
+    html.light .skeleton { background: linear-gradient(90deg, rgba(0,0,0,.04) 25%, rgba(0,0,0,.08) 40%, rgba(0,0,0,.04) 65%); background-size: 280% 100%; }
+    @keyframes sk { to { background-position: 200% 0; } }
+    .prose-article { font-family: Newsreader, Georgia, serif; font-size: 1.2rem; line-height: 1.75; color: rgb(203 213 225); }
+    html.light .prose-article { color: rgb(51 65 85); }
+    .prose-article h2 { font-size: 1.65rem; font-weight: 600; margin: 2rem 0 0.75rem; color: rgb(248 250 252); letter-spacing: -0.02em; }
+    html.light .prose-article h2 { color: rgb(15 23 42); }
+    .prose-article h3 { font-size: 1.25rem; font-weight: 600; margin: 1.5rem 0 0.5rem; color: rgb(226 232 240); }
+    html.light .prose-article h3 { color: rgb(30 41 59); }
+    .prose-article p { margin: 1rem 0; }
+    .prose-article ul { margin: 1rem 0; padding-left: 1.35rem; list-style: disc; }
+    .prose-article code { font-family: ui-monospace, monospace; font-size: .88em; background: rgba(255,255,255,.06); padding: .15rem .4rem; border-radius: 6px; }
+    html.light .prose-article code { background: rgba(0,0,0,.06); }
+    .prose-article blockquote { border-left: 3px solid rgb(99 102 241); padding-left: 1rem; margin: 1.25rem 0; font-style: italic; color: rgb(148 163 184); }
+    #read-progress { position: fixed; top: 0; left: 0; height: 3px; width: 0%; background: linear-gradient(90deg, #6366f1, #22d3ee); z-index: 100; transition: width .12s ease-out; }
+    .toc-link.active { color: rgb(129 140 248); border-left-color: rgb(129 140 248); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+    .modal-bg { opacity: 0; pointer-events: none; transition: opacity .2s; }
+    .modal-bg.show { opacity: 1; pointer-events: auto; }
+    #mobile-drawer { transform: translateX(-100%); transition: transform .3s cubic-bezier(.4,0,.2,1); }
+    #mobile-drawer.open { transform: translateX(0); }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen selection:bg-indigo-500/25">
+  <div id="read-progress" aria-hidden="true"></div>
+  <div id="toasts" class="fixed bottom-6 right-6 z-[120] flex flex-col gap-2 pointer-events-none"></div>
+
+  <section id="view-login" class="view active min-h-screen flex">
+    <div class="hidden lg:flex lg:w-[46%] relative bg-zinc-900">
+      <img src="https://images.unsplash.com/photo-1455390582262-044cdead277a?w=1400&q=80" alt="" class="absolute inset-0 w-full h-full object-cover opacity-30" />
+      <div class="absolute inset-0 bg-gradient-to-br from-zinc-950 via-zinc-950/90 to-indigo-950/40"></div>
+      <div class="relative z-10 flex flex-col justify-end p-12 max-w-md">
+        <p class="text-xs font-semibold tracking-[0.25em] text-indigo-400 uppercase">InkPress</p>
+        <h1 class="mt-3 text-4xl font-semibold tracking-tight leading-tight font-serif">Write with clarity. Ship with confidence.</h1>
+        <p class="mt-4 text-sm text-zinc-400 leading-relaxed">A single-file blogging experience — feed, editor, analytics, and comments — built for portfolios.</p>
+      </div>
+    </div>
+    <div class="flex-1 flex items-center justify-center p-8">
+      <div class="w-full max-w-sm space-y-8">
+        <div>
+          <h2 class="text-2xl font-semibold tracking-tight">Sign in</h2>
+          <p class="text-sm text-zinc-500 mt-1">Frontend simulation — use an email containing <code class="text-xs bg-zinc-900 px-1 rounded">admin</code> to unlock the admin console.</p>
+        </div>
+        <form id="form-login" class="space-y-4">
+          <div>
+            <label class="text-xs font-medium text-zinc-500">Email</label>
+            <input type="email" required class="mt-1.5 w-full rounded-xl bg-zinc-900/80 border border-white/10 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-indigo-500/40" placeholder="you@dev.io" value="writer@inkpress.dev" />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-zinc-500">Password</label>
+            <input type="password" required class="mt-1.5 w-full rounded-xl bg-zinc-900/80 border border-white/10 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-indigo-500/40" placeholder="••••••••" value="demo" />
+          </div>
+          <button type="submit" class="w-full rounded-xl bg-indigo-500 hover:bg-indigo-400 transition py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-950/50">Continue</button>
+          <p class="text-center text-xs text-zinc-500">New here? <button type="button" id="to-signup" class="text-indigo-400 hover:underline">Create account</button></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-signup" class="view min-h-screen flex items-center justify-center p-6">
+    <div class="w-full max-w-md glass rounded-2xl p-8 shadow-glass space-y-6">
+      <div class="flex justify-between items-start">
+        <div>
+          <h2 class="text-xl font-semibold">Create account</h2>
+          <p class="text-sm text-zinc-500">Join the InkPress community</p>
+        </div>
+        <button type="button" id="to-login" class="text-xs text-zinc-400 border border-white/10 rounded-lg px-3 py-1.5 hover:bg-white/5">Sign in</button>
+      </div>
+      <form id="form-signup" class="space-y-3">
+        <input required class="w-full rounded-xl bg-zinc-900 border border-white/10 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/40" placeholder="Display name" value="Jordan Lee" />
+        <input type="email" required class="w-full rounded-xl bg-zinc-900 border border-white/10 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/40" placeholder="Email" />
+        <input type="password" required class="w-full rounded-xl bg-zinc-900 border border-white/10 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/40" placeholder="Password" />
+        <button type="submit" class="w-full rounded-xl bg-white text-zinc-950 py-3 text-sm font-semibold hover:bg-zinc-100">Start writing</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="shell" class="hidden min-h-screen flex flex-col">
+    <header class="sticky top-0 z-50 border-b border-white/5 bg-zinc-950/85 backdrop-blur-xl">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-3">
+        <button type="button" id="btn-menu" class="lg:hidden p-2 rounded-lg border border-white/10 text-zinc-300"><i class="fa-solid fa-bars"></i></button>
+        <button type="button" id="logo-feed" class="flex items-center gap-2 shrink-0 group">
+          <span class="h-8 w-8 rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-900/40"><i class="fa-solid fa-pen-nib text-xs text-white"></i></span>
+          <span class="font-semibold tracking-tight hidden sm:block group-hover:text-indigo-300 transition">InkPress</span>
+        </button>
+        <div class="hidden md:flex flex-1 max-w-md mx-4">
+          <div class="relative w-full">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-xs"></i>
+            <input id="nav-search" type="search" class="w-full rounded-full bg-zinc-900/80 border border-white/10 pl-9 pr-4 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500/30" placeholder="Search articles, tags, topics…" />
+          </div>
+        </div>
+        <nav id="nav-desktop" class="hidden lg:flex items-center gap-1 text-sm"></nav>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" id="btn-write" class="hidden sm:inline-flex items-center gap-2 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 px-4 py-1.5 text-xs font-semibold hover:bg-indigo-500/25 transition"><i class="fa-solid fa-plus text-[10px]"></i> Write</button>
+          <button type="button" id="btn-notif" class="relative p-2 rounded-xl border border-white/10 hover:bg-white/5 text-zinc-300"><i class="fa-regular fa-bell"></i><span class="absolute top-1 right-1 h-2 w-2 rounded-full bg-cyan-400"></span></button>
+          <div class="relative">
+            <button type="button" id="btn-avatar" class="flex items-center gap-2 pl-1 pr-2 py-1 rounded-full border border-white/10 hover:bg-white/5">
+              <img id="avatar" src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=96&q=80" class="h-8 w-8 rounded-full object-cover ring-2 ring-zinc-800" alt="" />
+              <i class="fa-solid fa-chevron-down text-[10px] text-zinc-500 hidden sm:block"></i>
+            </button>
+            <div id="dropdown" class="hidden absolute right-0 mt-2 w-52 glass rounded-xl border border-white/10 py-1 text-sm shadow-glass z-50">
+              <button type="button" data-nav="profile" class="w-full text-left px-4 py-2 hover:bg-white/5">Your profile</button>
+              <button type="button" data-nav="analytics" class="w-full text-left px-4 py-2 hover:bg-white/5">Analytics</button>
+              <button type="button" data-nav="settings" class="w-full text-left px-4 py-2 hover:bg-white/5">Settings</button>
+              <button type="button" id="dd-admin" class="hidden w-full text-left px-4 py-2 hover:bg-white/5 text-amber-300/90">Admin console</button>
+              <hr class="border-white/10 my-1" />
+              <button type="button" id="dd-logout" class="w-full text-left px-4 py-2 hover:bg-red-500/10 text-red-400">Sign out</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8">
+      <div id="skeleton" class="hidden space-y-6">
+        <div class="skeleton h-10 w-1/3 max-w-xs"></div>
+        <div class="grid md:grid-cols-3 gap-4">
+          <div class="skeleton h-40 rounded-2xl"></div><div class="skeleton h-40 rounded-2xl"></div><div class="skeleton h-40 rounded-2xl"></div>
+        </div>
+        <div class="skeleton h-64 rounded-2xl"></div>
+      </div>
+
+      <section id="view-feed" class="view space-y-12">
+        <div id="feed-hero" class="glass rounded-2xl border border-white/10 overflow-hidden"></div>
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold">Trending</h2>
+            <button type="button" data-nav="discover" class="text-xs text-indigo-400 hover:underline">Explore topics</button>
+          </div>
+          <div id="feed-trending" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+        <div class="grid lg:grid-cols-3 gap-8">
+          <div class="lg:col-span-2 space-y-6">
+            <h2 class="text-lg font-semibold">Latest</h2>
+            <div id="feed-latest" class="space-y-4"></div>
+          </div>
+          <aside class="space-y-8">
+            <div>
+              <h3 class="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-3">Categories</h3>
+              <div id="feed-cats" class="flex flex-wrap gap-2"></div>
+            </div>
+            <div>
+              <h3 class="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-3">Popular tags</h3>
+              <div id="feed-tags" class="flex flex-wrap gap-2"></div>
+            </div>
+            <div>
+              <h3 class="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-3">Recommended</h3>
+              <div id="feed-reco" class="space-y-3"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="view-discover" class="view space-y-8">
+        <div>
+          <h1 class="text-2xl font-semibold tracking-tight">Discover</h1>
+          <p class="text-sm text-zinc-500 mt-1">Filter by category and browse tags — all client-side.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-4">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-sm"></i>
+            <input id="discover-q" type="search" class="w-full rounded-xl bg-zinc-900 border border-white/10 pl-10 pr-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/35" placeholder="Search the library…" />
+          </div>
+          <select id="discover-cat" class="rounded-xl bg-zinc-900 border border-white/10 px-3 py-2.5 text-sm outline-none min-w-[160px]">
+            <option value="">All categories</option>
+          </select>
+        </div>
+        <div id="discover-tags" class="flex flex-wrap gap-2"></div>
+        <div id="discover-grid" class="grid sm:grid-cols-2 gap-4"></div>
+        <div id="discover-empty" class="hidden glass rounded-2xl border border-dashed border-white/15 p-12 text-center text-sm text-zinc-500">No articles match your filters.</div>
+      </section>
+
+      <section id="view-article" class="view">
+        <div id="article-root"></div>
+      </section>
+
+      <section id="view-editor" class="view max-w-4xl mx-auto space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p id="editor-mode-label" class="text-xs font-semibold text-indigo-400 uppercase tracking-wider">New draft</p>
+            <h1 class="text-2xl font-semibold mt-1">Editor</h1>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="ed-preview-toggle" class="rounded-full border border-white/15 px-4 py-2 text-xs font-medium hover:bg-white/5">Preview</button>
+            <button type="button" id="ed-draft" class="rounded-full border border-white/15 px-4 py-2 text-xs font-medium hover:bg-white/5">Save draft</button>
+            <button type="button" id="ed-publish" class="rounded-full bg-indigo-500 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-400">Publish</button>
+          </div>
+        </div>
+        <div class="grid lg:grid-cols-5 gap-6">
+          <div id="editor-panel" class="lg:col-span-3 space-y-4">
+            <input id="ed-title" class="w-full text-2xl font-serif font-semibold bg-transparent border-none outline-none placeholder:text-zinc-600" placeholder="Title" />
+            <div class="flex flex-wrap gap-3">
+              <select id="ed-category" class="rounded-lg bg-zinc-900 border border-white/10 text-sm px-3 py-2 outline-none"></select>
+              <input id="ed-tags" class="flex-1 min-w-[140px] rounded-lg bg-zinc-900 border border-white/10 text-sm px-3 py-2 outline-none" placeholder="Tags (comma separated)" />
+            </div>
+            <label class="block glass rounded-xl border border-dashed border-white/15 p-6 text-center cursor-pointer hover:border-indigo-500/40 transition">
+              <input id="ed-cover" type="file" accept="image/*" class="hidden" />
+              <i class="fa-regular fa-image text-2xl text-zinc-500"></i>
+              <p class="text-sm text-zinc-400 mt-2">Cover image <span class="text-zinc-600">(local preview)</span></p>
+              <img id="ed-cover-preview" class="mt-3 max-h-40 mx-auto rounded-lg hidden object-cover" alt="" />
+            </label>
+            <textarea id="ed-body" rows="16" class="w-full rounded-xl bg-zinc-900/80 border border-white/10 p-4 text-sm font-mono leading-relaxed outline-none focus:ring-2 focus:ring-indigo-500/30" placeholder="## Intro&#10;&#10;Write in **markdown-style** — headings with ##, bold with **asterisks**…"></textarea>
+          </div>
+          <div id="editor-preview" class="hidden lg:col-span-2 glass rounded-2xl border border-white/10 p-6 min-h-[320px]">
+            <p class="text-xs text-zinc-500 uppercase tracking-wider mb-4">Preview</p>
+            <div id="ed-preview-html" class="prose-article text-base"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-profile" class="view space-y-8">
+        <div id="profile-root"></div>
+      </section>
+
+      <section id="view-analytics" class="view space-y-8">
+        <div>
+          <h1 class="text-2xl font-semibold">Your analytics</h1>
+          <p class="text-sm text-zinc-500">Engagement and reach — mock time series for portfolio demos.</p>
+        </div>
+        <div id="an-kpis" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        <div class="grid lg:grid-cols-2 gap-6">
+          <div class="glass rounded-2xl border border-white/10 p-5">
+            <h2 class="font-semibold mb-4">Views (30 days)</h2>
+            <canvas id="ch-an-views" height="200"></canvas>
+          </div>
+          <div class="glass rounded-2xl border border-white/10 p-5">
+            <h2 class="font-semibold mb-4">Reads vs. skims</h2>
+            <canvas id="ch-an-eng" height="200"></canvas>
+          </div>
+          <div class="glass rounded-2xl border border-white/10 p-5">
+            <h2 class="font-semibold mb-4">By category</h2>
+            <canvas id="ch-an-cat" height="220"></canvas>
+          </div>
+          <div class="glass rounded-2xl border border-white/10 p-5">
+            <h2 class="font-semibold mb-4">Publishing rhythm</h2>
+            <canvas id="ch-an-act" height="220"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-admin" class="view space-y-8">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <p class="text-xs font-semibold text-amber-400 uppercase tracking-widest">Admin</p>
+            <h1 class="text-2xl font-semibold mt-1">Content management</h1>
+            <p class="text-sm text-zinc-500">Moderation queue and catalog — simulated.</p>
+          </div>
+        </div>
+        <div id="adm-kpis" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        <div class="glass rounded-2xl border border-white/10 overflow-hidden">
+          <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+            <h2 class="font-semibold">All posts</h2>
+            <input id="adm-search" class="rounded-lg bg-zinc-900 border border-white/10 text-xs px-3 py-1.5 outline-none w-44" placeholder="Filter title…" />
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-xs text-zinc-500 uppercase bg-zinc-900/60"><tr><th class="px-5 py-3">Title</th><th class="px-5 py-3">Author</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Views</th><th class="px-5 py-3"></th></tr></thead>
+              <tbody id="adm-posts"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="grid lg:grid-cols-2 gap-6">
+          <div class="glass rounded-2xl border border-white/10 p-5">
+            <h2 class="font-semibold mb-4">Reported comments</h2>
+            <div id="adm-reports" class="space-y-3 text-sm"></div>
+          </div>
+          <div class="glass rounded-2xl border border-white/10 p-5">
+            <h2 class="font-semibold mb-4">Categories</h2>
+            <div id="adm-cats" class="space-y-2 mb-4"></div>
+            <div class="flex gap-2">
+              <input id="adm-newcat" class="flex-1 rounded-lg bg-zinc-900 border border-white/10 text-sm px-3 py-2 outline-none" placeholder="New category" />
+              <button type="button" id="adm-addcat" class="rounded-lg bg-indigo-500 px-3 py-2 text-xs font-semibold">Add</button>
+            </div>
+            <canvas id="ch-adm-mini" class="mt-6" height="140"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-settings" class="view max-w-2xl space-y-8">
+        <h1 class="text-2xl font-semibold">Settings</h1>
+        <div class="glass rounded-2xl border border-white/10 divide-y divide-white/10">
+          <div class="p-6 space-y-4">
+            <h2 class="text-sm font-medium text-zinc-400">Profile</h2>
+            <div class="flex gap-4">
+              <img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=128&q=80" class="h-16 w-16 rounded-full object-cover ring-2 ring-zinc-800" alt="" />
+              <div class="flex-1 space-y-2">
+                <input id="set-name" class="w-full rounded-lg bg-zinc-900 border border-white/10 px-3 py-2 text-sm outline-none" />
+                <input id="set-bio" class="w-full rounded-lg bg-zinc-900 border border-white/10 px-3 py-2 text-sm outline-none" placeholder="Short bio" />
+              </div>
+            </div>
+            <button type="button" id="set-save" class="text-sm text-indigo-400 hover:underline">Save profile (local)</button>
+          </div>
+          <div class="p-6 space-y-3">
+            <h2 class="text-sm font-medium text-zinc-400">Notifications</h2>
+            <label class="flex justify-between text-sm"><span>New comments</span><input type="checkbox" class="accent-indigo-500" checked /></label>
+            <label class="flex justify-between text-sm"><span>Weekly digest</span><input type="checkbox" class="accent-indigo-500" checked /></label>
+            <label class="flex justify-between text-sm"><span>Product updates</span><input type="checkbox" class="accent-indigo-500" /></label>
+          </div>
+          <div class="p-6 flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-medium text-zinc-400">Appearance</h2>
+              <p class="text-xs text-zinc-600 mt-1">Light mode toggles root classes for Tailwind.</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="set-theme" class="sr-only peer" />
+              <div class="w-11 h-6 bg-zinc-800 rounded-full peer peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5 relative"></div>
+            </label>
+          </div>
+          <div class="p-6 space-y-2">
+            <h2 class="text-sm font-medium text-zinc-400">Account</h2>
+            <p class="text-xs text-zinc-500">Change password, 2FA, and connected apps — UI only.</p>
+            <button type="button" class="text-sm border border-white/10 rounded-lg px-3 py-1.5 hover:bg-white/5">Manage account</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t border-white/5 py-10 mt-auto">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row justify-between gap-6 text-sm text-zinc-500">
+        <p class="font-semibold text-zinc-300">InkPress</p>
+        <p>Single-file blog demo · Chart.js + Tailwind · Open <code class="text-xs bg-zinc-900 px-1 rounded">index.html</code> locally.</p>
+      </div>
+    </footer>
+  </div>
+
+  <div id="mobile-scrim" class="fixed inset-0 bg-black/60 z-[60] hidden lg:hidden"></div>
+  <aside id="mobile-drawer" class="fixed top-0 left-0 z-[70] h-full w-72 bg-zinc-950 border-r border-white/10 lg:hidden">
+    <div class="p-4 border-b border-white/10 flex justify-between items-center">
+      <span class="font-semibold">Menu</span>
+      <button type="button" id="btn-close-drawer" class="p-2"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <nav id="nav-mobile" class="p-3 flex flex-col gap-1 text-sm"></nav>
+  </aside>
+
+  <div id="modal-share" class="modal-bg fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/70">
+    <div class="glass max-w-sm w-full rounded-2xl border border-white/10 p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-semibold">Share</h3>
+        <button type="button" class="modal-x text-zinc-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-xs text-zinc-500">Copy link — no external APIs.</p>
+      <div class="flex gap-2">
+        <input id="share-url" readonly class="flex-1 rounded-lg bg-zinc-900 border border-white/10 text-xs px-3 py-2 outline-none" />
+        <button type="button" id="share-copy" class="rounded-lg bg-indigo-500 px-3 py-2 text-xs font-semibold">Copy</button>
+      </div>
+      <div class="flex justify-center gap-4 text-zinc-400 text-lg">
+        <span class="hover:text-white cursor-default" title="X"><i class="fa-brands fa-x-twitter"></i></span>
+        <span class="hover:text-white cursor-default" title="LinkedIn"><i class="fa-brands fa-linkedin"></i></span>
+        <span class="hover:text-white cursor-default" title="Bookmark"><i class="fa-regular fa-bookmark"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+(function () {
+  'use strict';
+
+  var S_SESS = 'inkpress_session';
+  var S_POSTS = 'inkpress_posts';
+  var S_DRAFTS = 'inkpress_drafts';
+  var S_COM = 'inkpress_comments';
+  var S_BM = 'inkpress_bookmarks';
+  var S_EXTRA = 'inkpress_extra_cats';
+  var S_PROFILE = 'inkpress_profile';
+
+  var categories = ['Technology', 'AI', 'Programming', 'Productivity', 'Software Engineering', 'Web Development'];
+
+  var authors = {
+    a1: { name: 'Maya Chen', handle: 'mayac', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=128&q=80', bio: 'Staff engineer · edge systems & DX', followers: 12800, following: 412 },
+    a2: { name: 'Devon Patel', handle: 'devonp', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=128&q=80', bio: 'ML infra · occasional essays', followers: 9400, following: 890 },
+    a3: { name: 'Riley Ortiz', handle: 'rileyo', avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=128&q=80', bio: 'Product engineer · habits & tools', followers: 6200, following: 320 },
+    me: { name: 'Jordan Lee', handle: 'jordanlee', avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=128&q=80', bio: 'Building InkPress in a single HTML file.', followers: 1204, following: 198 }
+  };
+
+  var seedPosts = [
+    { id: 'post-1', slug: 'context-windows-for-agents', title: 'Context windows for coding agents: what actually matters', excerpt: 'Latency, tool schemas, and retrieval — a practical lens on shipping reliable assistants.', category: 'AI', tags: ['AI', 'LLM', 'Engineering'], readMin: 9, date: '2026-05-02', cover: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=1200&q=80', featured: true, authorId: 'a1', stats: { views: 48200, likes: 2102, comments: 84 }, toc: [{ id: 's1', label: 'Why context is a budget', depth: 2 }, { id: 's2', label: 'Tool design', depth: 2 }, { id: 's3', label: 'Takeaways', depth: 2 }], body: "## Why context is a budget\n\nEvery token competes with **system prompts**, **tool outputs**, and **retrieved docs**. Treat the window as a finite resource — not a dumping ground.\n\n## Tool design\n\nNarrow JSON schemas and **idempotent** tools reduce noise and retries. Your model spends fewer cycles decoding fluff.\n\n> Good agents fail gracefully; great agents fail *quietly* and recover with evidence.\n\n## Takeaways\n\n- Trim historical turns aggressively.\n- Prefer structured snippets over raw dumps.\n- Measure **time-to-first-token** alongside accuracy." },
+    { id: 'post-2', slug: 'typescript-at-the-boundaries', title: 'TypeScript at the boundaries of your system', excerpt: 'Where strict types pay rent — API edges, config loaders, and async orchestration.', category: 'Programming', tags: ['TypeScript', 'Web Development'], readMin: 7, date: '2026-04-28', cover: 'https://images.unsplash.com/photo-1516116216624-53e697fedbea?w=1200&q=80', featured: false, authorId: 'a2', stats: { views: 22100, likes: 980, comments: 36 }, toc: [{ id: 's1', label: 'Boundaries first', depth: 2 }, { id: 's2', label: 'Practical pattern', depth: 2 }], body: "## Boundaries first\n\nTypes shine where **data crosses trust lines**: HTTP handlers, queues, and file parsers.\n\n## Practical pattern\n\nUse **zod** or similar at the edge, then narrow to internal types. Keep domain models boring and explicit." },
+    { id: 'post-3', slug: 'deep-work-in-async-teams', title: 'Deep work in async-first teams', excerpt: 'Calendar hygiene, writing culture, and when to actually use a meeting.', category: 'Productivity', tags: ['Productivity', 'Remote'], readMin: 6, date: '2026-04-20', cover: 'https://images.unsplash.com/photo-1497032628192-86f99bcd76bc?w=1200&q=80', featured: true, authorId: 'a3', stats: { views: 31500, likes: 1540, comments: 52 }, toc: [{ id: 's1', label: 'Principles', depth: 2 }], body: "## Principles\n\nDefault to **written artifacts**. Meetings are expensive; threads are searchable.\n\n- Protect maker mornings.\n- Batch reviews.\n- Celebrate long-form updates." },
+    { id: 'post-4', slug: 'css-architecture-2026', title: 'CSS architecture that survives real products', excerpt: 'Tokens, layers, and component scoping without fighting the cascade.', category: 'Web Development', tags: ['CSS', 'Frontend'], readMin: 8, date: '2026-04-12', cover: 'https://images.unsplash.com/photo-1522542550221-31fd19575a2d?w=1200&q=80', featured: false, authorId: 'a1', stats: { views: 18900, likes: 720, comments: 28 }, toc: [], body: "Lean on **design tokens** and predictable layers. Co-locate styles with components when your bundler supports it — but keep global resets minimal and intentional." },
+    { id: 'post-5', slug: 'observability-for-small-teams', title: 'Observability for small teams without a platform tax', excerpt: 'Structured logs, RED metrics, and one great dashboard beat ten half-used tools.', category: 'Software Engineering', tags: ['DevOps', 'SRE'], readMin: 10, date: '2026-04-08', cover: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=1200&q=80', featured: false, authorId: 'a2', stats: { views: 12400, likes: 410, comments: 19 }, toc: [{ id: 's1', label: 'Start small', depth: 2 }], body: "## Start small\n\n**RED** metrics on your core API routes plus structured JSON logs get you surprisingly far." },
+    { id: 'post-6', slug: 'vector-dbs-primer', title: 'A pragmatic primer on vector databases', excerpt: 'When embeddings help, when Postgres is enough, and how to evaluate recall.', category: 'AI', tags: ['AI', 'Databases'], readMin: 11, date: '2026-03-30', cover: 'https://images.unsplash.com/photo-1555949963-aa79dcee981c?w=1200&q=80', featured: false, authorId: 'a2', stats: { views: 9600, likes: 502, comments: 41 }, toc: [], body: "Benchmark with **your** documents and queries. Fancy ANN indexes mean little if your chunking strategy is wrong." },
+    { id: 'post-7', slug: 'keyboard-first-uis', title: 'Designing keyboard-first web UIs', excerpt: 'Focus rings, command palettes, and honest shortcuts — details users feel.', category: 'Technology', tags: ['UX', 'Accessibility'], readMin: 5, date: '2026-03-22', cover: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=1200&q=80', featured: false, authorId: 'a3', stats: { views: 7800, likes: 390, comments: 14 }, toc: [], body: "Treat the **command palette** as navigation, not novelty. Ensure focus order matches reading order." },
+    { id: 'post-8', slug: 'monolith-modular', title: 'Modular monoliths that do not rot', excerpt: 'Package boundaries, feature folders, and incremental extraction playbooks.', category: 'Software Engineering', tags: ['Architecture'], readMin: 12, date: '2026-03-15', cover: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=1200&q=80', featured: false, authorId: 'a1', stats: { views: 14200, likes: 610, comments: 22 }, toc: [], body: "Enforce **module boundaries** in CI. If two packages cannot depend on each other, say so in code — not in a wiki." }
+  ];
+
+  var seedComments = {
+    'post-1': [
+      { id: 'c1', parentId: null, author: 'Sam W.', avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=64&q=80', body: 'This matches what we saw rolling out internal copilots — tool JSON was half the battle.', likes: 24, date: '2026-05-03', reactions: { clap: 8, insight: 3 } },
+      { id: 'c2', parentId: 'c1', author: 'Maya Chen', avatar: authors.a1.avatar, body: 'Exactly — we ended up generating schemas from OpenAPI to keep drift impossible.', likes: 12, date: '2026-05-03', reactions: { clap: 5 } },
+      { id: 'c3', parentId: null, author: 'Alex R.', avatar: 'https://images.unsplash.com/photo-1599566150163-37194dca3fb5?w=64&q=80', body: 'Would love a follow-up on eval harnesses for tool use.', likes: 9, date: '2026-05-04', reactions: { insight: 4 } }
+    ],
+    'post-2': [
+      { id: 'c4', parentId: null, author: 'Jamie', avatar: 'https://images.unsplash.com/photo-1527980965255-d3b416303d12?w=64&q=80', body: 'Boundary typing saved us on a migration last quarter.', likes: 6, date: '2026-04-29', reactions: { clap: 2 } }
+    ]
+  };
+
+  var reported = [
+    { id: 'r1', post: 'post-7', snippet: 'This comment crossed the line…', reporter: 'mod@inkpress.dev', date: '2026-05-10' },
+    { id: 'r2', post: 'post-4', snippet: 'Spammy referral link', reporter: 'auto-filter', date: '2026-05-09' }
+  ];
+
+  var state = {
+    view: 'login',
+    session: null,
+    role: 'writer',
+    currentPostId: null,
+    editingId: null,
+    discoverTag: '',
+    charts: {},
+    replyTo: null,
+    profileId: 'me',
+    articleScrollEl: null,
+    previewOn: false,
+    extraCats: []
+  };
+  var winScrollBound = false;
+
+  function load(k, d) {
+    try {
+      var x = localStorage.getItem(k);
+      return x ? JSON.parse(x) : d;
+    } catch (e) {
+      return d;
+    }
+  }
+  function save(k, v) {
+    localStorage.setItem(k, JSON.stringify(v));
+  }
+
+  function allPosts() {
+    var u = load(S_POSTS, []);
+    var byId = {};
+    seedPosts.concat(u).forEach(function (p) {
+      byId[p.id] = p;
+    });
+    return Object.keys(byId).map(function (k) {
+      return byId[k];
+    });
+  }
+
+  function postById(id) {
+    return allPosts().find(function (p) {
+      return p.id === id;
+    });
+  }
+
+  function postBySlug(slug) {
+    return allPosts().find(function (p) {
+      return p.slug === slug;
+    });
+  }
+
+  function commentsFor(postId) {
+    var m = load(S_COM, {});
+    if (m[postId] && m[postId].length) return m[postId];
+    return seedComments[postId] ? JSON.parse(JSON.stringify(seedComments[postId])) : [];
+  }
+  function saveComments(postId, arr) {
+    var m = load(S_COM, {});
+    m[postId] = arr;
+    save(S_COM, m);
+  }
+
+  function bookmarks() {
+    return load(S_BM, []);
+  }
+  function toggleBookmark(id) {
+    var b = bookmarks();
+    var i = b.indexOf(id);
+    if (i >= 0) b.splice(i, 1);
+    else b.push(id);
+    save(S_BM, b);
+    toast(i >= 0 ? 'Removed from saved' : 'Saved for later');
+  }
+  function isBookmarked(id) {
+    return bookmarks().indexOf(id) >= 0;
+  }
+
+  function allCategories() {
+    var ex = load(S_EXTRA, []);
+    return categories.concat(ex.filter(function (c) {
+      return categories.indexOf(c) < 0;
+    }));
+  }
+
+  function toast(msg) {
+    var r = document.getElementById('toasts');
+    var el = document.createElement('div');
+    el.className = 'pointer-events-auto glass border border-white/10 rounded-xl px-4 py-2 text-sm shadow-lg';
+    el.textContent = msg;
+    r.appendChild(el);
+    setTimeout(function () {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity .3s';
+      setTimeout(function () {
+        el.remove();
+      }, 320);
+    }, 2200);
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function slugHeading(s) {
+    return 'h-' + String(s).toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+  }
+
+  function mdToHtml(src) {
+    var lines = String(src || '').split('\n');
+    var out = [];
+    var inUl = false;
+    function closeUl() {
+      if (inUl) {
+        out.push('</ul>');
+        inUl = false;
+      }
+    }
+    lines.forEach(function (line) {
+      var t = line.trim();
+      if (!t) {
+        closeUl();
+        return;
+      }
+      if (/^##\s+/.test(t)) {
+        closeUl();
+        var rawH = t.replace(/^##\s+/, '');
+        var id = slugHeading(rawH);
+        var h = esc(rawH);
+        out.push('<h2 id="' + id + '">' + h + '</h2>');
+        return;
+      }
+      if (/^###\s+/.test(t)) {
+        closeUl();
+        out.push('<h3>' + esc(t.replace(/^###\s+/, '')) + '</h3>');
+        return;
+      }
+      if (/^>\s*/.test(t)) {
+        closeUl();
+        out.push('<blockquote>' + esc(t.replace(/^>\s*/, '')) + '</blockquote>');
+        return;
+      }
+      if (/^-\s+/.test(t)) {
+        if (!inUl) {
+          out.push('<ul>');
+          inUl = true;
+        }
+        var li = esc(t.replace(/^-\s+/, '')).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        out.push('<li>' + li + '</li>');
+        return;
+      }
+      closeUl();
+      var p = esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      out.push('<p>' + p + '</p>');
+    });
+    closeUl();
+    return out.join('');
+  }
+
+  function fmtDate(d) {
+    return d;
+  }
+
+  function cardHtml(p, compact) {
+    var a = authors[p.authorId] || authors.me;
+    var bm = isBookmarked(p.id) ? 'text-amber-400' : 'text-zinc-500 hover:text-zinc-300';
+    return (
+      '<article class="group glass rounded-2xl border border-white/10 overflow-hidden hover:border-indigo-500/25 transition ' + (compact ? '' : 'flex flex-col sm:flex-row gap-0') + '">' +
+      (compact
+        ? '<div class="aspect-[16/10] overflow-hidden"><img src="' + p.cover + '" class="h-full w-full object-cover group-hover:scale-[1.02] transition duration-500" alt=""/></div>'
+        : '<div class="sm:w-52 shrink-0 h-40 sm:h-auto overflow-hidden"><img src="' + p.cover + '" class="h-full w-full object-cover group-hover:scale-[1.02] transition duration-500" alt=""/></div>') +
+      '<div class="p-4 flex-1 flex flex-col min-w-0">' +
+      '<div class="flex flex-wrap gap-2 mb-2 text-[11px] uppercase tracking-wide text-indigo-300/90">' +
+      p.tags.slice(0, 2).map(function (t) {
+        return '<span class="px-2 py-0.5 rounded-md bg-indigo-500/10 border border-indigo-500/20">' + esc(t) + '</span>';
+      }).join('') +
+      '</div>' +
+      '<h3 class="font-semibold text-lg leading-snug tracking-tight group-hover:text-indigo-200 transition line-clamp-2"><button type="button" data-open="' + p.id + '" class="text-left">' + esc(p.title) + '</button></h3>' +
+      '<p class="text-sm text-zinc-500 mt-2 line-clamp-2">' + esc(p.excerpt) + '</p>' +
+      '<div class="mt-auto pt-4 flex items-center justify-between text-xs text-zinc-500">' +
+      '<div class="flex items-center gap-2 min-w-0">' +
+      '<img src="' + a.avatar + '" class="h-7 w-7 rounded-full object-cover shrink-0" alt=""/>' +
+      '<span class="truncate">' + esc(a.name) + '</span>' +
+      '<span>·</span><span>' + p.readMin + ' min</span><span>·</span><span>' + fmtDate(p.date) + '</span></div>' +
+      '<div class="flex items-center gap-3 shrink-0 text-zinc-400">' +
+      '<span title="likes"><i class="fa-regular fa-heart"></i> ' + p.stats.likes + '</span>' +
+      '<span title="comments"><i class="fa-regular fa-comment"></i> ' + p.stats.comments + '</span>' +
+      '<button type="button" data-bm="' + p.id + '" class="' + bm + '" title="Save"><i class="' + (isBookmarked(p.id) ? 'fa-solid' : 'fa-regular') + ' fa-bookmark"></i></button>' +
+      '</div></div></div></article>'
+    );
+  }
+
+  function destroyCharts() {
+    Object.keys(state.charts).forEach(function (k) {
+      try {
+        state.charts[k].destroy();
+      } catch (e) {}
+      delete state.charts[k];
+    });
+  }
+
+  function chartColors() {
+    var light = document.documentElement.classList.contains('light');
+    return {
+      tick: light ? '#475569' : '#94a3b8',
+      grid: light ? 'rgba(15,23,42,0.08)' : 'rgba(148,163,184,0.12)'
+    };
+  }
+
+  function renderCharts() {
+    destroyCharts();
+    var C = chartColors();
+    if (typeof Chart === 'undefined') return;
+    if (state.view === 'analytics') {
+      var c1 = document.getElementById('ch-an-views');
+      if (c1) {
+        state.charts.v = new Chart(c1, {
+          type: 'line',
+          data: { labels: ['W1', 'W2', 'W3', 'W4'], datasets: [{ label: 'Views', data: [4200, 5100, 4800, 6200], borderColor: '#818cf8', backgroundColor: 'rgba(129,140,248,0.15)', fill: true, tension: 0.35 }] },
+          options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: C.tick }, grid: { color: C.grid } }, y: { ticks: { color: C.tick }, grid: { color: C.grid } } } }
+        });
+      }
+      var c2 = document.getElementById('ch-an-eng');
+      if (c2) {
+        state.charts.e = new Chart(c2, {
+          type: 'bar',
+          data: { labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], datasets: [{ label: 'Full read', data: [120, 190, 140, 210, 175], backgroundColor: '#22d3ee99' }, { label: 'Skim', data: [80, 60, 90, 70, 85], backgroundColor: '#6366f155' }] },
+          options: { plugins: { legend: { labels: { color: C.tick } } }, scales: { x: { ticks: { color: C.tick }, grid: { color: C.grid } }, y: { ticks: { color: C.tick }, grid: { color: C.grid } } } }
+        });
+      }
+      var c3 = document.getElementById('ch-an-cat');
+      if (c3) {
+        state.charts.c = new Chart(c3, {
+          type: 'doughnut',
+          data: { labels: ['AI', 'Web', 'Productivity', 'Other'], datasets: [{ data: [35, 28, 22, 15], backgroundColor: ['#6366f1', '#22d3ee', '#a78bfa', '#64748b'], borderWidth: 0 }] },
+          options: { plugins: { legend: { position: 'bottom', labels: { color: C.tick } } } }
+        });
+      }
+      var c4 = document.getElementById('ch-an-act');
+      if (c4) {
+        state.charts.a = new Chart(c4, {
+          type: 'bar',
+          data: { labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May'], datasets: [{ label: 'Posts', data: [2, 1, 3, 2, 4], backgroundColor: '#818cf188' }] },
+          options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: C.tick }, grid: { color: C.grid } }, y: { ticks: { color: C.tick }, grid: { color: C.grid }, beginAtZero: true } } }
+        });
+      }
+    }
+    if (state.view === 'admin') {
+      var m = document.getElementById('ch-adm-mini');
+      if (m) {
+        state.charts.m = new Chart(m, {
+          type: 'line',
+          data: { labels: ['M', 'T', 'W', 'T', 'F', 'S', 'S'], datasets: [{ data: [40, 55, 48, 62, 58, 33, 28], borderColor: '#fbbf24', tension: 0.35, fill: false }] },
+          options: { plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { display: false } } }
+        });
+      }
+    }
+  }
+
+  function renderNav() {
+    var links = [
+      { k: 'feed', label: 'Home', icon: 'fa-house' },
+      { k: 'discover', label: 'Discover', icon: 'fa-compass' },
+      { k: 'editor', label: 'Write', icon: 'fa-pen' }
+    ];
+    if (state.role === 'admin') links.push({ k: 'admin', label: 'Admin', icon: 'fa-shield-halved' });
+    var mk = function (id) {
+      var el = document.getElementById(id);
+      el.innerHTML = links
+        .map(function (l) {
+          return (
+            '<button type="button" data-nav="' + l.k + '" class="flex items-center gap-2 px-3 py-2 rounded-lg whitespace-nowrap ' +
+            (state.view === l.k ? 'bg-white/10 text-white' : 'text-zinc-400 hover:text-white hover:bg-white/5') +
+            '"><i class="fa-solid ' + l.icon + ' text-xs"></i>' + l.label + '</button>'
+          );
+        })
+        .join('');
+    };
+    mk('nav-desktop');
+    mk('nav-mobile');
+    document.getElementById('dd-admin').classList.toggle('hidden', state.role !== 'admin');
+  }
+
+  function renderFeed() {
+    var posts = allPosts().sort(function (a, b) {
+      return new Date(b.date) - new Date(a.date);
+    });
+    var feat = posts.filter(function (p) {
+      return p.featured;
+    })[0] || posts[0];
+    document.getElementById('feed-hero').innerHTML =
+      '<div class="grid md:grid-cols-2 gap-0">' +
+      '<div class="relative min-h-[220px] md:min-h-[280px]">' +
+      '<img src="' + feat.cover + '" class="absolute inset-0 w-full h-full object-cover" alt=""/>' +
+      '<div class="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/40 to-transparent md:bg-gradient-to-r"></div>' +
+      '<div class="absolute bottom-0 left-0 p-6 md:p-8 max-w-lg">' +
+      '<span class="text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-300">Featured</span>' +
+      '<h2 class="mt-2 text-2xl md:text-3xl font-serif font-semibold leading-tight"><button type="button" data-open="' + feat.id + '" class="hover:text-indigo-200 transition text-left">' + esc(feat.title) + '</button></h2>' +
+      '<p class="mt-2 text-sm text-zinc-300 line-clamp-2">' + esc(feat.excerpt) + '</p>' +
+      '<div class="mt-4 flex items-center gap-3 text-xs text-zinc-400">' +
+      '<img src="' + (authors[feat.authorId] || authors.me).avatar + '" class="h-8 w-8 rounded-full"/>' +
+      '<span>' + esc((authors[feat.authorId] || authors.me).name) + '</span><span>·</span><span>' + feat.readMin + ' min read</span></div></div></div>' +
+      '<div class="p-6 md:p-8 flex flex-col justify-center border-t md:border-t-0 md:border-l border-white/10 bg-zinc-950/40">' +
+      '<p class="text-xs text-zinc-500 uppercase tracking-wider mb-3">Also hot</p>' +
+      '<div class="space-y-4">' +
+      posts
+        .filter(function (p) {
+          return p.id !== feat.id;
+        })
+        .slice(0, 3)
+        .map(function (p) {
+          return (
+            '<div class="flex gap-3">' +
+            '<img src="' + p.cover + '" class="h-14 w-20 rounded-lg object-cover shrink-0"/>' +
+            '<div class="min-w-0"><button type="button" data-open="' + p.id + '" class="text-sm font-medium text-left line-clamp-2 hover:text-indigo-300">' + esc(p.title) + '</button>' +
+            '<p class="text-[11px] text-zinc-500 mt-1">' + p.readMin + ' min · ' + p.stats.likes + ' likes</p></div></div>'
+          );
+        })
+        .join('') +
+      '</div></div></div>';
+
+    var trend = posts.slice().sort(function (a, b) {
+      return b.stats.views - a.stats.views;
+    });
+    document.getElementById('feed-trending').innerHTML = trend.slice(0, 3).map(function (p) {
+      return cardHtml(p, true);
+    }).join('');
+
+    document.getElementById('feed-latest').innerHTML = posts.slice(0, 6).map(function (p) {
+      return cardHtml(p, false);
+    }).join('');
+
+    document.getElementById('feed-cats').innerHTML = allCategories()
+      .map(function (c) {
+        return '<button type="button" data-cat="' + esc(c) + '" class="px-3 py-1.5 rounded-full border border-white/10 text-xs hover:bg-white/5">' + esc(c) + '</button>';
+      })
+      .join('');
+
+    var tagCount = {};
+    posts.forEach(function (p) {
+      p.tags.forEach(function (t) {
+        tagCount[t] = (tagCount[t] || 0) + 1;
+      });
+    });
+    var topTags = Object.keys(tagCount).sort(function (a, b) {
+      return tagCount[b] - tagCount[a];
+    });
+    document.getElementById('feed-tags').innerHTML = topTags
+      .slice(0, 10)
+      .map(function (t) {
+        return '<button type="button" data-tag="' + esc(t) + '" class="px-2.5 py-1 rounded-lg bg-zinc-900 border border-white/10 text-xs text-zinc-400 hover:text-indigo-300 hover:border-indigo-500/30">#' + esc(t) + '</button>';
+      })
+      .join('');
+
+    document.getElementById('feed-reco').innerHTML = posts
+      .slice(3, 7)
+      .map(function (p) {
+        return (
+          '<button type="button" data-open="' + p.id + '" class="w-full text-left glass rounded-xl border border-white/10 p-3 hover:border-indigo-500/30 transition">' +
+          '<p class="text-sm font-medium line-clamp-2">' + esc(p.title) + '</p>' +
+          '<p class="text-[11px] text-zinc-500 mt-1">' + esc(p.category) + '</p></button>'
+        );
+      })
+      .join('');
+  }
+
+  function renderDiscover() {
+    var sel = document.getElementById('discover-cat');
+    var cur = sel.value;
+    sel.innerHTML =
+      '<option value="">All categories</option>' +
+      allCategories()
+        .map(function (c) {
+          return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
+        })
+        .join('');
+    sel.value = cur;
+    var q = (document.getElementById('discover-q').value || '').toLowerCase();
+    var cat = sel.value;
+    var tag = state.discoverTag;
+    var list = allPosts().filter(function (p) {
+      if (cat && p.category !== cat) return false;
+      if (tag && p.tags.indexOf(tag) < 0) return false;
+      if (!q) return true;
+      return (
+        p.title.toLowerCase().indexOf(q) >= 0 ||
+        p.tags.join(' ').toLowerCase().indexOf(q) >= 0 ||
+        p.excerpt.toLowerCase().indexOf(q) >= 0
+      );
+    });
+    document.getElementById('discover-grid').innerHTML = list.map(function (p) {
+      return cardHtml(p, true);
+    }).join('');
+    document.getElementById('discover-empty').classList.toggle('hidden', list.length > 0);
+    var tagCount = {};
+    allPosts().forEach(function (p) {
+      p.tags.forEach(function (t) {
+        tagCount[t] = (tagCount[t] || 0) + 1;
+      });
+    });
+    document.getElementById('discover-tags').innerHTML = Object.keys(tagCount)
+      .sort(function (a, b) {
+        return tagCount[b] - tagCount[a];
+      })
+      .slice(0, 14)
+      .map(function (t) {
+        var on = tag === t;
+        return (
+          '<button type="button" data-dtag="' + esc(t) + '" class="px-3 py-1 rounded-full text-xs border ' +
+          (on ? 'border-indigo-500 bg-indigo-500/15 text-indigo-200' : 'border-white/10 text-zinc-400 hover:bg-white/5') +
+          '">#' + esc(t) + ' <span class="text-zinc-600">' + tagCount[t] + '</span></button>'
+        );
+      })
+      .join('');
+  }
+
+  function buildCommentTree(flat) {
+    var byParent = {};
+    flat.forEach(function (c) {
+      var pid = c.parentId || '__root';
+      if (!byParent[pid]) byParent[pid] = [];
+      byParent[pid].push(c);
+    });
+    function walk(pid, depth) {
+      return (byParent[pid] || [])
+        .map(function (c) {
+          var r = c.reactions || {};
+          var react = Object.keys(r)
+            .map(function (k) {
+              return '<span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 border border-white/10">' + k + ' ' + r[k] + '</span>';
+            })
+            .join(' ');
+          return (
+            '<div class="pl-2 border-l border-white/10" style="margin-left:' +
+            depth * 8 +
+            'px">' +
+            '<div class="glass rounded-xl border border-white/10 p-4 mb-3">' +
+            '<div class="flex gap-3">' +
+            '<img src="' +
+            c.avatar +
+            '" class="h-9 w-9 rounded-full object-cover" alt=""/>' +
+            '<div class="flex-1 min-w-0">' +
+            '<div class="flex items-center gap-2 text-xs text-zinc-500"><span class="text-zinc-200 font-medium">' +
+            esc(c.author) +
+            '</span><span>·</span><span>' +
+            c.date +
+            '</span></div>' +
+            '<p class="text-sm mt-2 text-zinc-300 leading-relaxed">' +
+            esc(c.body) +
+            '</p>' +
+            '<div class="mt-3 flex flex-wrap items-center gap-2">' +
+            '<button type="button" data-clike="' +
+            c.id +
+            '" class="text-xs text-zinc-500 hover:text-rose-300"><i class="fa-regular fa-heart"></i> ' +
+            c.likes +
+            '</button>' +
+            '<button type="button" data-reply="' +
+            c.id +
+            '" class="text-xs text-indigo-400 hover:underline">Reply</button>' +
+            (react ? '<span class="flex gap-1">' + react + '</span>' : '') +
+            '</div></div></div></div>' +
+            walk(c.id, depth + 1) +
+            '</div>'
+          );
+        })
+        .join('');
+    }
+    return walk('__root', 0);
+  }
+
+  function tocEntries(p) {
+    if (p.toc && p.toc.length) return p.toc;
+    return String(p.body || '')
+      .split('\n')
+      .map(function (l) {
+        return l.trim();
+      })
+      .filter(function (l) {
+        return /^##\s+/.test(l);
+      })
+      .map(function (l) {
+        return { label: l.replace(/^##\s+/, ''), depth: 2 };
+      });
+  }
+
+  function renderArticle() {
+    var p = postById(state.currentPostId);
+    var root = document.getElementById('article-root');
+    if (!p) {
+      root.innerHTML = '<p class="text-zinc-500">Article not found.</p>';
+      return;
+    }
+    var a = authors[p.authorId] || authors.me;
+    var toc = tocEntries(p)
+      .map(function (t) {
+        var hid = slugHeading(t.label);
+        return (
+          '<a href="#' +
+          hid +
+          '" class="toc-link block text-sm py-1.5 pl-3 border-l-2 border-transparent text-zinc-400 hover:text-zinc-200 ' +
+          (t.depth > 2 ? 'pl-6' : '') +
+          '">' +
+          esc(t.label) +
+          '</a>'
+        );
+      })
+      .join('');
+    var related = allPosts()
+      .filter(function (x) {
+        return x.id !== p.id && x.category === p.category;
+      })
+      .slice(0, 3);
+    var bm = isBookmarked(p.id);
+    root.innerHTML =
+      '<button type="button" data-nav="feed" class="text-sm text-zinc-500 hover:text-white mb-6 inline-flex items-center gap-2"><i class="fa-solid fa-arrow-left"></i> Back</button>' +
+      '<article>' +
+      '<header class="mb-10">' +
+      '<div class="flex flex-wrap gap-2 mb-4">' +
+      p.tags
+        .map(function (t) {
+          return '<span class="text-xs px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/25 text-indigo-200">#' + esc(t) + '</span>';
+        })
+        .join('') +
+      '</div>' +
+      '<h1 class="text-3xl sm:text-4xl md:text-5xl font-serif font-semibold tracking-tight leading-tight">' + esc(p.title) + '</h1>' +
+      '<p class="mt-4 text-lg text-zinc-400 max-w-3xl leading-relaxed">' + esc(p.excerpt) + '</p>' +
+      '<div class="mt-8 flex flex-wrap items-center gap-4">' +
+      '<div class="flex items-center gap-3">' +
+      '<button type="button" data-profile="' + p.authorId + '" class="flex items-center gap-3 group">' +
+      '<img src="' + a.avatar + '" class="h-12 w-12 rounded-full ring-2 ring-zinc-800 object-cover"/>' +
+      '<div class="text-left"><p class="text-sm font-medium group-hover:text-indigo-300">' + esc(a.name) + '</p><p class="text-xs text-zinc-500">@' + esc(a.handle) + '</p></div></button></div>' +
+      '<span class="text-zinc-600">·</span><span class="text-sm text-zinc-500">' + p.readMin + ' min read</span><span class="text-zinc-600">·</span><span class="text-sm text-zinc-500">' + fmtDate(p.date) + '</span>' +
+      '<div class="flex gap-2 ml-auto">' +
+      '<button type="button" id="btn-share" class="rounded-full border border-white/15 px-4 py-1.5 text-xs hover:bg-white/5">Share</button>' +
+      '<button type="button" id="btn-bm" class="rounded-full border border-white/15 px-4 py-1.5 text-xs hover:bg-white/5" data-bm="' + p.id + '">' +
+      (bm ? '<i class="fa-solid fa-bookmark text-amber-400"></i> Saved' : '<i class="fa-regular fa-bookmark"></i> Save') +
+      '</button></div></div>' +
+      '<div class="mt-10 rounded-2xl overflow-hidden border border-white/10 aspect-[21/9] max-h-[420px] bg-zinc-900">' +
+      '<img src="' + p.cover + '" class="w-full h-full object-cover" alt=""/></div></header>' +
+      '<div id="article-layout" class="grid lg:grid-cols-[minmax(0,1fr)_240px] gap-10">' +
+      '<div id="article-scroll" class="min-w-0">' +
+      '<div class="prose-article" id="article-body">' +
+      mdToHtml(p.body) +
+      '</div>' +
+      '<section class="mt-14 pt-10 border-t border-white/10">' +
+      '<h3 class="font-semibold text-lg mb-4">Comments</h3>' +
+      '<div id="comment-form" class="glass rounded-xl border border-white/10 p-4 mb-6">' +
+      '<textarea id="comment-input" rows="3" class="w-full bg-transparent text-sm outline-none resize-none placeholder:text-zinc-600" placeholder="Share your thoughts…"></textarea>' +
+      '<div class="flex justify-between items-center mt-3">' +
+      '<div class="flex gap-2 text-lg text-zinc-500">' +
+      '<button type="button" title="Clap" class="hover:text-amber-300"><i class="fa-solid fa-hands-clapping"></i></button>' +
+      '<button type="button" title="Insight" class="hover:text-cyan-400"><i class="fa-regular fa-lightbulb"></i></button></div>' +
+      '<button type="button" id="comment-post" class="rounded-full bg-indigo-500 px-4 py-1.5 text-xs font-semibold hover:bg-indigo-400">Post comment</button></div></div>' +
+      '<div id="comment-list">' + buildCommentTree(commentsFor(p.id)) + '</div>' +
+      '</section></div>' +
+      '<aside class="hidden lg:block">' +
+      '<div class="sticky top-24 space-y-6">' +
+      '<div class="glass rounded-xl border border-white/10 p-4">' +
+      '<p class="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-3">On this page</p>' +
+      '<nav class="space-y-0.5" id="toc-nav">' + toc + '</nav></div>' +
+      '<div class="glass rounded-xl border border-white/10 p-4 text-sm text-zinc-400">' +
+      '<p class="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-2">Recent activity</p>' +
+      '<p>' + p.stats.views.toLocaleString() + ' views · ' + p.stats.likes + ' likes</p></div></div></aside></div>' +
+      '<section class="mt-16"><h3 class="font-semibold text-lg mb-4">Related</h3><div class="grid sm:grid-cols-3 gap-4">' +
+      related
+        .map(function (rp) {
+          return cardHtml(rp, true);
+        })
+        .join('') +
+      '</div></section></article>';
+
+    document.getElementById('comment-post').addEventListener('click', function () {
+      var inp = document.getElementById('comment-input');
+      var txt = (inp.value || '').trim();
+      if (!txt) return toast('Write something first');
+      var list = commentsFor(p.id);
+      list.push({
+        id: 'c' + Date.now(),
+        parentId: state.replyTo || null,
+        author: state.session.name,
+        avatar: authors.me.avatar,
+        body: txt,
+        likes: 0,
+        date: new Date().toISOString().slice(0, 10),
+        reactions: {}
+      });
+      saveComments(p.id, list);
+      state.replyTo = null;
+      inp.value = '';
+      toast('Comment posted');
+      renderArticle();
+    });
+    document.getElementById('btn-share').addEventListener('click', function () {
+      document.getElementById('share-url').value = location.href.split('#')[0] + '#article-' + p.slug;
+      document.getElementById('modal-share').classList.add('show');
+    });
+    document.getElementById('btn-bm').addEventListener('click', function () {
+      toggleBookmark(p.id);
+      renderArticle();
+    });
+    bindArticleScroll();
+    bindTocScroll();
+    try {
+      if (history.replaceState) history.replaceState(null, '', '#article-' + p.slug);
+    } catch (e2) {}
+  }
+
+  function onWinScrollProgress() {
+    var doc = document.documentElement;
+    var total = doc.scrollHeight - doc.clientHeight;
+    var pct = total > 0 ? (window.scrollY / total) * 100 : 0;
+    document.getElementById('read-progress').style.width = Math.min(100, pct) + '%';
+  }
+
+  function bindArticleScroll() {
+    if (!winScrollBound) {
+      winScrollBound = true;
+      window.addEventListener('scroll', onWinScrollProgress, { passive: true });
+    }
+    onWinScrollProgress();
+  }
+
+  function bindTocScroll() {
+    var links = document.querySelectorAll('#toc-nav .toc-link');
+    if (!links.length) return;
+    var body = document.getElementById('article-body');
+    if (!body) return;
+    var obs = new IntersectionObserver(
+      function (ents) {
+        ents.forEach(function (en) {
+          if (en.isIntersecting) {
+            var id = en.target.id;
+            links.forEach(function (a) {
+              a.classList.toggle('active', a.getAttribute('href') === '#' + id);
+            });
+          }
+        });
+      },
+      { root: null, rootMargin: '-15% 0px -70% 0px', threshold: 0 }
+    );
+    body.querySelectorAll('h2[id]').forEach(function (h) {
+      obs.observe(h);
+    });
+  }
+
+  function renderProfile() {
+    var id = state.profileId || 'me';
+    var a = authors[id] || authors.me;
+    var posts = allPosts().filter(function (p) {
+      return p.authorId === id;
+    });
+    var publishedHtml =
+      posts.length > 0
+        ? '<div class="space-y-4">' +
+          posts
+            .map(function (p) {
+              return cardHtml(p, false);
+            })
+            .join('') +
+          '</div>'
+        : '<div class="glass rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-zinc-500">' +
+          (id === 'me' ? 'You have not published yet. Open the editor to ship your first post.' : 'No articles.') +
+          '</div>';
+    var saved = bookmarks()
+      .map(postById)
+      .filter(Boolean);
+    document.getElementById('profile-root').innerHTML =
+      '<div class="glass rounded-2xl border border-white/10 p-6 md:p-8 flex flex-col md:flex-row gap-6 items-start">' +
+      '<img src="' + a.avatar + '" class="h-24 w-24 rounded-2xl object-cover ring-2 ring-zinc-800 shrink-0"/>' +
+      '<div class="flex-1 min-w-0">' +
+      '<h1 class="text-2xl font-semibold tracking-tight">' + esc(a.name) + '</h1>' +
+      '<p class="text-indigo-400 text-sm mt-1">@' + esc(a.handle) + '</p>' +
+      '<p class="text-sm text-zinc-400 mt-3 max-w-xl">' + esc(a.bio) + '</p>' +
+      '<div class="mt-5 flex flex-wrap gap-6 text-sm">' +
+      '<div><span class="font-semibold text-white">' + a.followers.toLocaleString() + '</span> <span class="text-zinc-500">followers</span></div>' +
+      '<div><span class="font-semibold text-white">' + a.following + '</span> <span class="text-zinc-500">following</span></div>' +
+      '<div><span class="font-semibold text-white">' + posts.length + '</span> <span class="text-zinc-500">articles</span></div></div>' +
+      '<div class="md:ml-auto flex gap-2"><button type="button" class="rounded-full bg-indigo-500 px-4 py-2 text-xs font-semibold hover:bg-indigo-400">Follow</button>' +
+      '<button type="button" data-nav="editor" class="rounded-full border border-white/15 px-4 py-2 text-xs hover:bg-white/5">Message</button></div></div></div>' +
+      '<div><h2 class="text-lg font-semibold mb-4">Published</h2>' + publishedHtml + '</div>' +
+      '<div class="mt-10"><h2 class="text-lg font-semibold mb-4">Saved posts</h2>' +
+      (saved.length
+        ? '<div class="grid sm:grid-cols-2 gap-4">' +
+          saved
+            .map(function (p) {
+              return cardHtml(p, true);
+            })
+            .join('') +
+          '</div>'
+        : '<div class="glass rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-zinc-500">No saved articles yet. Bookmark from the feed or article page.</div>') +
+      '</div>';
+  }
+
+  function renderAnalytics() {
+    document.getElementById('an-kpis').innerHTML = [
+      { l: 'Total views', v: '128.4k', d: '+8.2%' },
+      { l: 'Avg. read depth', v: '68%', d: '+2.1%' },
+      { l: 'New followers', v: '842', d: '+14%' },
+      { l: 'Comments', v: '1.02k', d: '-3%' }
+    ]
+      .map(function (k) {
+        return (
+          '<div class="glass rounded-2xl border border-white/10 p-5">' +
+          '<p class="text-xs text-zinc-500">' +
+          k.l +
+          '</p><p class="text-2xl font-semibold mt-2">' +
+          k.v +
+          '</p><p class="text-xs mt-1 text-emerald-400/90">' +
+          k.d +
+          '</p></div>'
+        );
+      })
+      .join('');
+  }
+
+  function renderAdmin() {
+    document.getElementById('adm-kpis').innerHTML = [
+      { l: 'Pending reports', v: String(reported.length), c: 'text-amber-300' },
+      { l: 'Posts this week', v: '18', c: 'text-zinc-300' },
+      { l: 'Active writers', v: '240', c: 'text-zinc-300' },
+      { l: 'Flag rate', v: '0.12%', c: 'text-emerald-300' }
+    ]
+      .map(function (k) {
+        return (
+          '<div class="glass rounded-2xl border border-white/10 p-5">' +
+          '<p class="text-xs text-zinc-500">' +
+          k.l +
+          '</p><p class="text-2xl font-semibold mt-2 ' +
+          k.c +
+          '">' +
+          k.v +
+          '</p></div>'
+        );
+      })
+      .join('');
+    document.getElementById('adm-posts').innerHTML = allPosts()
+      .map(function (p) {
+        var a = authors[p.authorId] || authors.me;
+        return (
+          '<tr class="border-t border-white/5">' +
+          '<td class="px-5 py-3 font-medium max-w-[200px] truncate">' +
+          esc(p.title) +
+          '</td>' +
+          '<td class="px-5 py-3 text-zinc-400">' +
+          esc(a.name) +
+          '</td>' +
+          '<td class="px-5 py-3"><span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">Live</span></td>' +
+          '<td class="px-5 py-3">' +
+          p.stats.views +
+          '</td>' +
+          '<td class="px-5 py-3 text-right"><button type="button" data-open="' +
+          p.id +
+          '" class="text-xs text-indigo-400 hover:underline">Open</button></td></tr>'
+        );
+      })
+      .join('');
+    document.getElementById('adm-reports').innerHTML = reported
+      .map(function (r) {
+        return (
+          '<div class="flex justify-between gap-3 items-start border border-white/10 rounded-xl p-3">' +
+          '<div><p class="text-xs text-zinc-500">' +
+          r.date +
+          '</p><p class="text-sm mt-1">' +
+          esc(r.snippet) +
+          '</p><p class="text-[11px] text-zinc-600 mt-1">Post ' +
+          r.post +
+          '</p></div>' +
+          '<div class="flex flex-col gap-1 shrink-0"><button type="button" class="text-xs text-emerald-400 hover:underline">Resolve</button>' +
+          '<button type="button" class="text-xs text-red-400 hover:underline">Remove</button></div></div>'
+        );
+      })
+      .join('');
+    document.getElementById('adm-cats').innerHTML = allCategories()
+      .map(function (c) {
+        return '<div class="flex justify-between text-sm py-1.5 border-b border-white/5"><span>' + esc(c) + '</span><span class="text-zinc-600">' + allPosts().filter(function (p) { return p.category === c; }).length + '</span></div>';
+      })
+      .join('');
+  }
+
+  function openEditor(id) {
+    state.editingId = id || null;
+    document.getElementById('editor-mode-label').textContent = id ? 'Edit post' : 'New draft';
+    var p = id ? postById(id) : null;
+    document.getElementById('ed-title').value = p ? p.title : '';
+    document.getElementById('ed-tags').value = p ? p.tags.join(', ') : '';
+    document.getElementById('ed-body').value = p ? p.body : '';
+    document.getElementById('ed-category').innerHTML = allCategories()
+      .map(function (c) {
+        return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
+      })
+      .join('');
+    if (p) document.getElementById('ed-category').value = p.category;
+    document.getElementById('ed-cover-preview').classList.add('hidden');
+    state.previewOn = false;
+    document.getElementById('editor-preview').classList.add('hidden');
+    document.getElementById('editor-panel').classList.remove('lg:col-span-2');
+    document.getElementById('editor-panel').classList.add('lg:col-span-3');
+  }
+
+  function slugify(t) {
+    return String(t || '')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'untitled-' + Date.now();
+  }
+
+  function publishEditor() {
+    var title = document.getElementById('ed-title').value.trim();
+    var body = document.getElementById('ed-body').value.trim();
+    if (!title || !body) return toast('Title and body required');
+    var cat = document.getElementById('ed-category').value;
+    var tags = document.getElementById('ed-tags').value.split(',').map(function (s) {
+      return s.trim();
+    }).filter(Boolean);
+    var userPosts = load(S_POSTS, []);
+    var id = state.editingId || 'post-' + Date.now();
+    var slug = slugify(title);
+    var prev = state.editingId ? postById(state.editingId) : null;
+    var post = {
+      id: id,
+      slug: slug,
+      title: title,
+      excerpt: body.split('\n').find(function (l) {
+        return l.trim();
+      }) || title,
+      category: cat,
+      tags: tags.length ? tags : ['General'],
+      readMin: Math.max(3, Math.round(body.length / 1200)),
+      date: prev ? prev.date : new Date().toISOString().slice(0, 10),
+      cover: document.getElementById('ed-cover-preview').classList.contains('hidden') ? 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=1200&q=80' : document.getElementById('ed-cover-preview').src,
+      featured: false,
+      authorId: 'me',
+      stats: prev ? prev.stats : { views: 0, likes: 0, comments: 0 },
+      toc: [],
+      body: body
+    };
+    var next = userPosts.filter(function (p) {
+      return p.id !== id;
+    });
+    next.unshift(post);
+    save(S_POSTS, next);
+    state.editingId = null;
+    toast('Published');
+    state.currentPostId = post.id;
+    go('article');
+  }
+
+  function saveDraft() {
+    var d = load(S_DRAFTS, []);
+    d.unshift({
+      t: document.getElementById('ed-title').value,
+      b: document.getElementById('ed-body').value,
+      at: new Date().toISOString()
+    });
+    save(S_DRAFTS, d.slice(0, 20));
+    toast('Draft saved locally');
+  }
+
+  function go(view, opts) {
+    state.view = view;
+    document.querySelectorAll('.view').forEach(function (v) {
+      v.classList.remove('active');
+    });
+    document.getElementById('read-progress').style.width = '0%';
+    if (view === 'login' || view === 'signup') {
+      document.getElementById('shell').classList.add('hidden');
+      document.getElementById('view-' + view).classList.add('active');
+      return;
+    }
+    if (!state.session) {
+      go('login');
+      return;
+    }
+    document.getElementById('shell').classList.remove('hidden');
+    document.getElementById('view-' + view).classList.add('active');
+    document.getElementById('dropdown').classList.add('hidden');
+    document.getElementById('mobile-drawer').classList.remove('open');
+    document.getElementById('mobile-scrim').classList.add('hidden');
+    route();
+  }
+
+  function route() {
+    var sk = document.getElementById('skeleton');
+    sk.classList.remove('hidden');
+    setTimeout(function () {
+      sk.classList.add('hidden');
+      paint();
+      requestAnimationFrame(renderCharts);
+    }, 220);
+  }
+
+  function paint() {
+    renderNav();
+    if (state.view === 'feed') renderFeed();
+    if (state.view === 'discover') renderDiscover();
+    if (state.view === 'article') renderArticle();
+    if (state.view === 'profile') renderProfile();
+    if (state.view === 'analytics') renderAnalytics();
+    if (state.view === 'admin') renderAdmin();
+    if (state.view === 'editor') openEditor(state.editingId);
+    var prof = load(S_PROFILE, { name: 'Jordan Lee', bio: authors.me.bio });
+    document.getElementById('set-name').value = prof.name;
+    document.getElementById('set-bio').value = prof.bio;
+    var th = document.getElementById('set-theme');
+    if (th) th.checked = document.documentElement.classList.contains('light');
+  }
+
+  function hashRoute() {
+    var h = (location.hash || '').slice(1);
+    if (!state.session) return;
+    if (h.indexOf('article-') === 0) {
+      var slug = h.slice(8);
+      var p = postBySlug(slug);
+      if (p) {
+        state.currentPostId = p.id;
+        go('article');
+      }
+    }
+  }
+
+  function bind() {
+    document.getElementById('form-login').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var inputs = e.target.querySelectorAll('input');
+      state.session = { email: inputs[0].value, name: inputs[0].value.split('@')[0] || 'Writer' };
+      state.role = state.session.email.indexOf('admin') >= 0 ? 'admin' : 'writer';
+      save(S_SESS, { session: state.session, role: state.role });
+      document.getElementById('avatar').src = authors.me.avatar;
+      toast('Welcome back');
+      go('feed');
+      hashRoute();
+    });
+    document.getElementById('form-signup').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var ins = e.target.querySelectorAll('input');
+      state.session = { email: ins[1].value, name: ins[0].value };
+      state.role = 'writer';
+      save(S_SESS, { session: state.session, role: state.role });
+      toast('Account ready');
+      go('feed');
+      hashRoute();
+    });
+    document.getElementById('to-signup').addEventListener('click', function () {
+      go('signup');
+    });
+    document.getElementById('to-login').addEventListener('click', function () {
+      go('login');
+    });
+    document.getElementById('logo-feed').addEventListener('click', function () {
+      go('feed');
+    });
+    document.getElementById('btn-write').addEventListener('click', function () {
+      state.editingId = null;
+      go('editor');
+    });
+    document.getElementById('btn-avatar').addEventListener('click', function (e) {
+      e.stopPropagation();
+      document.getElementById('dropdown').classList.toggle('hidden');
+    });
+    document.querySelectorAll('#dropdown [data-nav]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var v = b.getAttribute('data-nav');
+        if (v === 'profile') state.profileId = 'me';
+        go(v);
+      });
+    });
+    document.getElementById('dd-logout').addEventListener('click', function () {
+      state.session = null;
+      localStorage.removeItem(S_SESS);
+      go('login');
+    });
+    document.getElementById('dd-admin').addEventListener('click', function () {
+      go('admin');
+    });
+    document.addEventListener('click', function () {
+      document.getElementById('dropdown').classList.add('hidden');
+    });
+    document.body.addEventListener('click', function (e) {
+      var nav = e.target.closest('[data-nav]');
+      if (nav) {
+        var v = nav.getAttribute('data-nav');
+        if (v === 'editor') state.editingId = null;
+        if (v === 'profile') state.profileId = 'me';
+        go(v);
+        return;
+      }
+      var op = e.target.closest('[data-open]');
+      if (op) {
+        state.currentPostId = op.getAttribute('data-open');
+        go('article');
+        return;
+      }
+      var bm = e.target.closest('[data-bm]');
+      if (bm) {
+        toggleBookmark(bm.getAttribute('data-bm'));
+        if (state.view === 'feed') renderFeed();
+        if (state.view === 'discover') renderDiscover();
+        if (state.view === 'article') renderArticle();
+        return;
+      }
+      var cat = e.target.closest('[data-cat]');
+      if (cat) {
+        document.getElementById('discover-cat').value = cat.getAttribute('data-cat');
+        state.discoverTag = '';
+        go('discover');
+        return;
+      }
+      var tg = e.target.closest('[data-tag]');
+      if (tg) {
+        state.discoverTag = tg.getAttribute('data-tag');
+        go('discover');
+        return;
+      }
+      var dt = e.target.closest('[data-dtag]');
+      if (dt) {
+        state.discoverTag = state.discoverTag === dt.getAttribute('data-dtag') ? '' : dt.getAttribute('data-dtag');
+        renderDiscover();
+        return;
+      }
+      var pf = e.target.closest('[data-profile]');
+      if (pf) {
+        state.profileId = pf.getAttribute('data-profile');
+        go('profile');
+        return;
+      }
+      var cl = e.target.closest('[data-clike]');
+      if (cl) {
+        toast('Thanks — like count is local demo');
+        return;
+      }
+      var rp = e.target.closest('[data-reply]');
+      if (rp) {
+        state.replyTo = rp.getAttribute('data-reply');
+        document.getElementById('comment-input').focus();
+        toast('Replying to thread');
+      }
+    });
+    document.getElementById('nav-search').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        document.getElementById('discover-q').value = e.target.value;
+        go('discover');
+      }
+    });
+    document.getElementById('discover-q').addEventListener('input', function () {
+      renderDiscover();
+    });
+    document.getElementById('discover-cat').addEventListener('change', function () {
+      renderDiscover();
+    });
+    document.getElementById('ed-preview-toggle').addEventListener('click', function () {
+      state.previewOn = !state.previewOn;
+      var prev = document.getElementById('editor-preview');
+      var panel = document.getElementById('editor-panel');
+      prev.classList.toggle('hidden', !state.previewOn);
+      panel.classList.toggle('lg:col-span-3', !state.previewOn);
+      panel.classList.toggle('lg:col-span-2', state.previewOn);
+      if (state.previewOn) {
+        document.getElementById('ed-preview-html').innerHTML = mdToHtml(document.getElementById('ed-body').value);
+      }
+    });
+    document.getElementById('ed-draft').addEventListener('click', saveDraft);
+    document.getElementById('ed-publish').addEventListener('click', publishEditor);
+    document.getElementById('ed-cover').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      var r = new FileReader();
+      r.onload = function () {
+        var img = document.getElementById('ed-cover-preview');
+        img.src = r.result;
+        img.classList.remove('hidden');
+      };
+      r.readAsDataURL(f);
+    });
+    document.getElementById('adm-search').addEventListener('input', function (e) {
+      var q = e.target.value.toLowerCase();
+      document.querySelectorAll('#adm-posts tr').forEach(function (tr) {
+        tr.style.display = tr.innerText.toLowerCase().indexOf(q) >= 0 ? '' : 'none';
+      });
+    });
+    document.getElementById('adm-addcat').addEventListener('click', function () {
+      var v = document.getElementById('adm-newcat').value.trim();
+      if (!v) return;
+      var ex = load(S_EXTRA, []);
+      if (ex.indexOf(v) < 0 && categories.indexOf(v) < 0) {
+        ex.push(v);
+        save(S_EXTRA, ex);
+        toast('Category added');
+        renderAdmin();
+      }
+    });
+    document.getElementById('set-save').addEventListener('click', function () {
+      save(S_PROFILE, { name: document.getElementById('set-name').value, bio: document.getElementById('set-bio').value });
+      toast('Profile saved');
+    });
+    document.getElementById('set-theme').addEventListener('change', function (e) {
+      document.documentElement.classList.toggle('light', e.target.checked);
+      document.documentElement.classList.toggle('dark', !e.target.checked);
+      document.body.classList.toggle('bg-zinc-950', !e.target.checked);
+      document.body.classList.toggle('text-zinc-100', !e.target.checked);
+      document.body.classList.toggle('bg-zinc-50', e.target.checked);
+      document.body.classList.toggle('text-zinc-900', e.target.checked);
+      renderCharts();
+    });
+    document.querySelectorAll('.modal-x').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.getElementById('modal-share').classList.remove('show');
+      });
+    });
+    document.getElementById('share-copy').addEventListener('click', function () {
+      var inp = document.getElementById('share-url');
+      inp.select();
+      document.execCommand('copy');
+      toast('Link copied');
+    });
+    document.getElementById('btn-menu').addEventListener('click', function () {
+      document.getElementById('mobile-drawer').classList.add('open');
+      document.getElementById('mobile-scrim').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-drawer').addEventListener('click', function () {
+      document.getElementById('mobile-drawer').classList.remove('open');
+      document.getElementById('mobile-scrim').classList.add('hidden');
+    });
+    document.getElementById('mobile-scrim').addEventListener('click', function () {
+      document.getElementById('mobile-drawer').classList.remove('open');
+      document.getElementById('mobile-scrim').classList.add('hidden');
+    });
+    window.addEventListener('hashchange', hashRoute);
+  }
+
+  function boot() {
+    bind();
+    var s = load(S_SESS, null);
+    if (s && s.session) {
+      state.session = s.session;
+      state.role = s.role || 'writer';
+      document.getElementById('shell').classList.remove('hidden');
+      document.getElementById('view-login').classList.remove('active');
+      go('feed');
+      hashRoute();
+    }
+  }
+
+  boot();
+})();
+
+</script>
+</body>
+</html>
